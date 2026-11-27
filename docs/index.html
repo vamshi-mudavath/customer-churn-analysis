@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Customer Churn Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a newspaper graphics-desk dashboard: finding first, figures, then drivers, then what to do
+   IDEA: a retention desk's morning sheet with slicers like a BI report
+   PICTURE: four KPI figures above driver bars that recompute live as filters change
+   COLOUR and TYPE: white ground, ink #0b0b10, churn red #d1495b as the one accent, grey for the rest; Space Grotesk + Inter
+   LAYOUT: title + slicers, KPI row, 2x3 driver grid, watchlist table, insights; one column on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1014);--ink:light-dark(#0b0b10,#eef0f3);--muted:light-dark(#5b616b,#9aa2ad);
+--line:light-dark(#e6e8ec,#262a31);--card:light-dark(#f4f5f7,#171a20);--red:#d1495b;--grey:light-dark(#aab2bd,#4b5563)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.08;text-wrap:balance}
+.band{padding:clamp(22px,3.5vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+header h1{font-size:clamp(28px,4vw,44px);max-width:22ch}
+header p{color:var(--muted);margin:10px 0 0;max-width:70ch}
+.slicers{display:flex;flex-wrap:wrap;gap:12px;margin-top:20px;align-items:end}
+label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+select{font:16px Inter,sans-serif;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer}
+select:focus-visible,button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.kpi{background:var(--card);border-radius:14px;padding:16px 18px}
+.kpi span{font-size:13px;color:var(--muted)}
+.kpi b{display:block;font:700 clamp(28px,3.4vw,40px) "Space Grotesk",sans-serif;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.kpi.hot b{color:var(--red)}
+.kpi small{font-size:13px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 28px;margin-top:28px}
+.chart h3{font-size:17px;margin-bottom:10px}
+.bar{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 5.2em;gap:10px;align-items:center;font-size:14px;margin:7px 0}
+.bar .t{height:16px;border-radius:5px;background:var(--card);overflow:hidden}
+.bar .t i{display:block;height:100%;border-radius:5px;background:var(--grey)}
+.bar .t i.top{background:var(--red)}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar .n{color:var(--muted)}
+.empty{color:var(--muted);font-size:14px}
+h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:12px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:13px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600}
+.pill.High{background:var(--red);color:#fff}.pill.Medium{background:#f3c969;color:#2b1d00}.pill.Low{background:var(--card);color:var(--muted)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+ol{margin:0;padding-left:1.2em}li{margin:6px 0}
+.note{font-size:13px;color:var(--muted)}
+a{color:inherit}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.grid{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(0,7.5em) minmax(0,1fr) 4.8em}}
+</style>
+</head>
+<body>
+<header class="band">
+  <h1 id="headline">Monthly contracts and referral sign-ups drive most churn</h1>
+  <p>Customer churn analysis for an OTT subscription platform (21 customers). Use the filters to slice every figure below, like a BI report. Built with Python, SQL and Pandas by Vamshi Mudavath · <a href="https://github.com/vamshi-mudavath/customer-churn-analysis">code on GitHub</a></p>
+  <div class="slicers">
+    <label for="fPlan">Plan<select id="fPlan"></select></label>
+    <label for="fContract">Contract<select id="fContract"></select></label>
+    <label for="fChannel">Acquisition channel<select id="fChannel"></select></label>
+    <button type="button" id="reset">Reset filters</button>
+  </div>
+</header>
+
+<section class="band" style="padding-top:0">
+  <div class="kpis" id="kpis"></div>
+  <div class="grid" id="charts"></div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <h2>Retention watchlist: active customers at risk</h2>
+  <div class="scroll"><table id="watch"></table></div>
+  <p class="note">Risk band from the dataset's churn score: High ≥ 70, Medium 40–69, Low &lt; 40.</p>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="cols">
+    <div><h2>What the data shows</h2><ol>
+      <li>28.6% of customers churned (6 of 21), taking 18.7% of monthly revenue and 2,047 in lifetime value.</li>
+      <li>Monthly contracts churn at 55.6% versus 8.3% for annual contracts.</li>
+      <li>Referral sign-ups churn at 83.3%; organic sign-ups did not churn at all.</li>
+      <li>Every churned customer had raised a support ticket, and all 5 customers with an escalated ticket left.</li>
+      <li>Churned customers rated support at an average CSAT of 32, versus 90 for active customers.</li>
+    </ol></div>
+    <div><h2>What to do about it</h2><ol>
+      <li>Offer an incentive to move monthly customers onto annual plans.</li>
+      <li>Treat every escalated ticket as a retention trigger, with follow-up within 48 hours.</li>
+      <li>Tighten the referral and trial flow, for example reminders before a trial ends.</li>
+      <li>Fix the data issues found: two price outliers and four overdue renewals.</li>
+    </ol>
+    <p class="note">Small sample: the figures show direction, not statistical significance.</p></div>
+  </div>
+</section>
+
+<script>
+{
+const DATA = [{"customerid": "0002-ORFBO", "customer_name": "Keshav", "plan_type": "Standard", "contract_type": "Annual", "acquisition_channel": "Referral", "age_group": "40-49", "contacted_support": "No contact", "churned": 0, "monthly_charges": 13.99, "cltv": 627, "churn_score": 12, "tenure_months": 48.5, "cancellation_reason": null, "renewal_date": "2025-03-15"}, {"customerid": "0003-MKNFE", "customer_name": "Raghav", "plan_type": "Premium", "contract_type": "Annual", "acquisition_channel": "Paid", "age_group": "Under 30", "contacted_support": "Contacted support", "churned": 1, "monthly_charges": 12.99, "cltv": 1150, "churn_score": 91, "tenure_months": 49.3, "cancellation_reason": "Switched to competitor", "renewal_date": "2024-08-01"}, {"customerid": "0004-TLHLJ", "customer_name": "Lalita", "plan_type": "Basic", "contract_type": "Monthly", "acquisition_channel": "Organic", "age_group": "40-49", "contacted_support": "No contact", "churned": 0, "monthly_charges": 6.99, "cltv": 210, "churn_score": 34, "tenure_months": 28.3, "cancellation_reason": null, "renewal_date": "2025-11-20"}, {"customerid": "0011-IGKFF", "customer_name": "Mohan", "plan_type": "Premium", "contract_type": "Annual", "acquisition_channel": "Paid", "age_group": "Under 30", "contacted_support": "No contact", "churned": 0, "monthly_charges": 22.99, "cltv": 1725, "churn_score": 8, "tenure_months": 70.7, "cancellation_reason": null, "renewal_date": "2025-05-10"}, {"customerid": "0013-EXCHZ", "customer_name": "Mira", "plan_type": "Standard", "contract_type": "Monthly", "acquisition_channel": "Referral", "age_group": "30-39", "contacted_support": "Contacted support", "churned": 1, "monthly_charges": 13.99, "cltv": 195, "churn_score": 88, "tenure_months": 13.8, "cancellation_reason": "Too expensive", "renewal_date": "2024-01-05"}, {"customerid": "0013-MHZWF", "customer_name": "Durga", "plan_type": "Standard", "contract_type": "Annual", "acquisition_channel": "Paid", "age_group": "30-39", "contacted_support": "Contacted support", "churned": 0, "monthly_charges": 17.99, "cltv": 720, "churn_score": 22, "tenure_months": 33.4, "cancellation_reason": null, "renewal_date": "2025-06-18"}, {"customerid": "0013-SMEOE", "customer_name": "Mina", "plan_type": "Basic", "contract_type": "Monthly", "acquisition_channel": "Referral", "age_group": "40-49", "contacted_support": "Contacted support", "churned": 1, "monthly_charges": 8.99, "cltv": 230, "churn_score": 79, "tenure_months": 37.5, "cancellation_reason": "Not enough content", "renewal_date": "2024-09-30"}, {"customerid": "0014-BMAQU", "customer_name": "Madan", "plan_type": "Premium", "contract_type": "Annual", "acquisition_channel": "Organic", "age_group": "Under 30", "contacted_support": "No contact", "churned": 0, "monthly_charges": 22.99, "cltv": 1840, "churn_score": 5, "tenure_months": 61.5, "cancellation_reason": null, "renewal_date": "2025-02-14"}, {"customerid": "0015-UOCOJ", "customer_name": "Maya", "plan_type": "Standard", "contract_type": "Monthly", "acquisition_channel": "Organic", "age_group": "30-39", "contacted_support": "No contact", "churned": 0, "monthly_charges": 13.99, "cltv": 240, "churn_score": 34, "tenure_months": 20.3, "cancellation_reason": null, "renewal_date": "2024-07-22"}, {"customerid": "0016-QLJIS", "customer_name": "Arjun", "plan_type": "Basic", "contract_type": "Annual", "acquisition_channel": "Organic", "age_group": "30-39", "contacted_support": "No contact", "churned": 0, "monthly_charges": 6.99, "cltv": 335, "churn_score": 41, "tenure_months": 35.9, "cancellation_reason": null, "renewal_date": "2025-04-03"}, {"customerid": "0017-DINOC", "customer_name": "Shiva", "plan_type": "Premium", "contract_type": "Annual", "acquisition_channel": "Organic", "age_group": "Under 30", "contacted_support": "No contact", "churned": 0, "monthly_charges": 22.99, "cltv": 1610, "churn_score": 14, "tenure_months": 39.9, "cancellation_reason": null, "renewal_date": "2025-12-01"}, {"customerid": "0017-IUDMW", "customer_name": "Rangadevi", "plan_type": "Standard", "contract_type": "Monthly", "acquisition_channel": "Referral", "age_group": "40-49", "contacted_support": "Contacted support", "churned": 1, "monthly_charges": 7.99, "cltv": 270, "churn_score": 83, "tenure_months": 13.5, "cancellation_reason": "Poor streaming quality", "renewal_date": "2024-03-17"}, {"customerid": "0018-NYROU", "customer_name": "Chitra", "plan_type": "Standard", "contract_type": "Annual", "acquisition_channel": "Organic", "age_group": "Under 30", "contacted_support": "No contact", "churned": 0, "monthly_charges": 13.99, "cltv": 980, "churn_score": 19, "tenure_months": 53.7, "cancellation_reason": null, "renewal_date": "2025-10-09"}, {"customerid": "0019-EFAEP", "customer_name": "Raju", "plan_type": "Basic", "contract_type": "Monthly", "acquisition_channel": "Referral", "age_group": "30-39", "contacted_support": "Contacted support", "churned": 1, "monthly_charges": 12.99, "cltv": 160, "churn_score": 76, "tenure_months": 26.2, "cancellation_reason": "Switched to competitor", "renewal_date": "2024-08-25"}, {"customerid": "0019-GFNTW", "customer_name": "Madhav", "plan_type": "Premium", "contract_type": "Annual", "acquisition_channel": "Paid", "age_group": "40-49", "contacted_support": "No contact", "churned": 0, "monthly_charges": 92.99, "cltv": 2185, "churn_score": 3, "tenure_months": 64.6, "cancellation_reason": null, "renewal_date": "2025-11-11"}, {"customerid": "0020-INWCK", "customer_name": "Parvati", "plan_type": "Standard", "contract_type": "Monthly", "acquisition_channel": "Organic", "age_group": "30-39", "contacted_support": "No contact", "churned": 0, "monthly_charges": 13.99, "cltv": 640, "churn_score": 58, "tenure_months": 22.8, "cancellation_reason": null, "renewal_date": "2025-05-06"}, {"customerid": "0020-JDNXP", "customer_name": "Rikim", "plan_type": "Premium", "contract_type": "Annual", "acquisition_channel": "Organic", "age_group": "30-39", "contacted_support": "No contact", "churned": 0, "monthly_charges": 20.99, "cltv": 550, "churn_score": 62, "tenure_months": 38.3, "cancellation_reason": null, "renewal_date": "2024-01-19"}, {"customerid": "0021-IKXGC", "customer_name": "Vishakha", "plan_type": "Standard", "contract_type": "Annual", "acquisition_channel": "Paid", "age_group": "Under 30", "contacted_support": "No contact", "churned": 0, "monthly_charges": 13.99, "cltv": 840, "churn_score": 27, "tenure_months": 44.8, "cancellation_reason": null, "renewal_date": "2025-07-07"}, {"customerid": "0022-TCJCI", "customer_name": "Raghvendra", "plan_type": "Basic", "contract_type": "Monthly", "acquisition_channel": "Referral", "age_group": "40-49", "contacted_support": "Contacted support", "churned": 1, "monthly_charges": 16.99, "cltv": 42, "churn_score": 99, "tenure_months": 12.0, "cancellation_reason": "Forgot to cancel trial", "renewal_date": "2024-09-14"}, {"customerid": "0023-HGHWL", "customer_name": "Rishabh", "plan_type": "Premium", "contract_type": "Annual", "acquisition_channel": "Organic", "age_group": "30-39", "contacted_support": "No contact", "churned": 0, "monthly_charges": 22.99, "cltv": 1955, "churn_score": 7, "tenure_months": 57.2, "cancellation_reason": null, "renewal_date": "2025-06-23"}, {"customerid": "0023-UYUPN", "customer_name": "Sudevi", "plan_type": "Standard", "contract_type": "Monthly", "acquisition_channel": "Paid", "age_group": "40-49", "contacted_support": "No contact", "churned": 0, "monthly_charges": 13.99, "cltv": 790, "churn_score": 47, "tenure_months": 27.0, "cancellation_reason": null, "renewal_date": "2025-12-31"}];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pct = x => (x * 100).toFixed(1) + "%";
+const money = x => x.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const filters = { plan_type: "fPlan", contract_type: "fContract", acquisition_channel: "fChannel" };
+
+for (const [col, id] of Object.entries(filters)) {
+  const vals = [...new Set(DATA.map(d => d[col]))].sort();
+  $(id).innerHTML = `<option value="">All</option>` + vals.map(v => `<option>${esc(v)}</option>`).join("");
+  $(id).addEventListener("change", render);
+}
+$("reset").addEventListener("click", () => { Object.values(filters).forEach(id => $(id).value = ""); render(); });
+
+function bars(rows, col, title) {
+  const groups = {};
+  rows.forEach(d => { const k = d[col] ?? "Unknown"; (groups[k] ||= []).push(d); });
+  const list = Object.entries(groups).map(([k, g]) => ({ k, n: g.length, r: g.filter(d => d.churned).length / g.length }))
+    .sort((a, b) => b.r - a.r);
+  const max = Math.max(...list.map(x => x.r), 0.0001);
+  return `<div class="chart"><h3>${esc(title)}</h3>${list.length ? list.map((x, i) =>
+    `<div class="bar"><span>${esc(x.k)}</span><span class="t"><i class="${i === 0 && x.r > 0 ? "top" : ""}" style="width:${(x.r * 100).toFixed(1)}%"></i></span><span class="v">${Math.round(x.r * 100)}% <span class="n">n=${x.n}</span></span></div>`).join("")
+    : `<p class="empty">No customers match.</p>`}</div>`;
+}
+function reasons(rows) {
+  const g = {}; rows.filter(d => d.churned).forEach(d => g[d.cancellation_reason] = (g[d.cancellation_reason] || 0) + d.monthly_charges);
+  const list = Object.entries(g).sort((a, b) => b[1] - a[1]); const max = Math.max(...list.map(x => x[1]), 1);
+  return `<div class="chart"><h3>Monthly revenue lost by reason</h3>${list.length ? list.map(([k, v], i) =>
+    `<div class="bar"><span>${esc(k)}</span><span class="t"><i class="${i === 0 ? "top" : ""}" style="width:${(v / max * 100).toFixed(1)}%"></i></span><span class="v">${money(v)}</span></div>`).join("")
+    : `<p class="empty">No churned customers in this selection.</p>`}</div>`;
+}
+function render() {
+  const rows = DATA.filter(d => Object.entries(filters).every(([col, id]) => !$(id).value || d[col] === $(id).value));
+  const ch = rows.filter(d => d.churned), rev = rows.reduce((s, d) => s + d.monthly_charges, 0), lost = ch.reduce((s, d) => s + d.monthly_charges, 0);
+  const cltv = ch.reduce((s, d) => s + d.cltv, 0);
+  const tenure = g => g.length ? (g.reduce((s, d) => s + d.tenure_months, 0) / g.length).toFixed(1) : "–";
+  $("kpis").innerHTML = [
+    ["Churn rate", rows.length ? pct(ch.length / rows.length) : "–", `${ch.length} of ${rows.length} customers`, true],
+    ["Monthly revenue lost", money(lost), rev ? `${pct(lost / rev)} of ${money(rev)}` : "", true],
+    ["Lifetime value lost", cltv.toLocaleString("en-IN"), "CLTV of churned customers", true],
+    ["Avg tenure (months)", `${tenure(ch)} vs ${tenure(rows.filter(d => !d.churned))}`, "churned vs active", false],
+  ].map(([t, v, s, hot]) => `<div class="kpi${hot ? " hot" : ""}"><span>${t}</span><b>${v}</b><small>${s}</small></div>`).join("");
+  $("charts").innerHTML = bars(rows, "contract_type", "Churn % by contract") + bars(rows, "plan_type", "Churn % by plan") +
+    bars(rows, "acquisition_channel", "Churn % by acquisition channel") + bars(rows, "contacted_support", "Churn % by support contact") +
+    bars(rows, "age_group", "Churn % by age group") + reasons(rows);
+  const watch = rows.filter(d => !d.churned).sort((a, b) => b.churn_score - a.churn_score).slice(0, 8);
+  const band = s => s >= 70 ? "High" : s >= 40 ? "Medium" : "Low";
+  $("watch").innerHTML = `<thead><tr><th>Customer</th><th>Plan</th><th>Contract</th><th class="num">Monthly charge</th><th class="num">CLTV</th><th class="num">Churn score</th><th>Risk</th><th>Renewal date</th></tr></thead><tbody>` +
+    (watch.length ? watch.map(d => `<tr><td>${esc(d.customer_name)}</td><td>${esc(d.plan_type)}</td><td>${esc(d.contract_type)}</td><td class="num">${money(d.monthly_charges)}</td><td class="num">${d.cltv.toLocaleString("en-IN")}</td><td class="num">${d.churn_score}</td><td><span class="pill ${band(d.churn_score)}">${band(d.churn_score)}</span></td><td>${esc(d.renewal_date)}</td></tr>`).join("")
+      : `<tr><td colspan="8" class="empty">No active customers in this selection.</td></tr>`) + "</tbody>";
+}
+render();
+}
+</script>
+</body>
+</html>
