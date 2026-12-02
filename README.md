@@ -149,4 +149,4 @@ The dataset and the overall workflow (SQL import, cleaning, feature engineering,
 - static and interactive dashboards.
 
 ---
-**Vamshi Mudavath** · [LinkedIn](https://www.linkedin.com/in/vamshi-mudavath-225277447) · [GitHub](https://github.com/vamshi-mudavath)
+**Vamshi Mudavath** · [LinkedIn](https://www.linkedin.com/in/vamshi-mudavath-) · [GitHub](https://github.com/vamshi-mudavath)
