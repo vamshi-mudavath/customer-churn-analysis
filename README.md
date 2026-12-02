@@ -1,4 +1,4 @@
-# Customer Churn Analysis: OTT Subscription Platform
+# Customer Retention Intelligence Dashboard: OTT Subscription Platform
 
 **Python · SQL (SQLite) · Pandas · NumPy · Matplotlib · Seaborn · Jupyter**
 
